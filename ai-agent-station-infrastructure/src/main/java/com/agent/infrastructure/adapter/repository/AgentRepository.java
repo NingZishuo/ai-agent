@@ -151,18 +151,29 @@ public class AgentRepository implements IAgentRepository {
                         .build());
 
                 if (aiClientModel != null) {
-                    List<AiClientConfig> Configs = aiClientConfigDao.queryAiClientConfig(AiClientConfig.builder()
+                    List<AiClientConfig> configs = aiClientConfigDao.queryAiClientConfig(AiClientConfig.builder()
                             .sourceType(AiAgentEnumVO.AI_CLIENT_MODEL.getCode())
                             .sourceId(modelId)
                             .targetType(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getCode())
                             .status(StatusVO.OPEN.getStatus())
                             .build());
 
-                    List<String> toolMcpIds = Configs.stream().map(AiClientConfig::getTargetId).toList();
+                    List<String> toolMcpIds = new ArrayList<>();
+                    List<String> toolMcpBeanNames = new ArrayList<>();
+                    configs.forEach(config -> {
+                        toolMcpIds.add(config.getTargetId());
+                        toolMcpBeanNames.add(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getBeanNameTag() + config.getTargetId());
+                    });
 
-                    AiClientModelVO aiClientModelVO = new AiClientModelVO();
-                    BeanUtils.copyProperties(aiClientModel, aiClientModelVO);
-                    aiClientModelVO.setToolMcpIds(toolMcpIds);
+                    // 转换为VO对象
+                    AiClientModelVO aiClientModelVO = AiClientModelVO.builder()
+                            .modelId(aiClientModel.getModelId())
+                            .apiId(aiClientModel.getApiId())
+                            .modelName(aiClientModel.getModelName())
+                            .modelType(aiClientModel.getModelType())
+                            .toolMcpIds(toolMcpIds)
+                            .toolMcpBeanNames(toolMcpBeanNames)
+                            .build();
                     result.add(aiClientModelVO);
                 }
 
@@ -252,12 +263,12 @@ public class AgentRepository implements IAgentRepository {
     }
 
     @Override
-    public List<AiClientSystemPromptVO> AiClientSystemPromptVOByClientIds(List<String> clientIdList) {
+    public Map<String,AiClientSystemPromptVO> AiClientSystemPromptVOByClientIds(List<String> clientIdList) {
         if (clientIdList == null || clientIdList.isEmpty()) {
-            return List.of();
+            return new HashMap<>();
         }
 
-        List<AiClientSystemPromptVO> result = new ArrayList<>();
+        Map<String,AiClientSystemPromptVO> result = new HashMap<>();
         Set<String> processedPromptIds = new HashSet<>();
 
         for (String clientId : clientIdList) {
@@ -289,7 +300,7 @@ public class AgentRepository implements IAgentRepository {
                             .description(systemPrompt.getDescription())
                             .build();
 
-                    result.add(promptVO);
+                    result.put(promptVO.getPromptId(),promptVO);
                 }
 
             }
@@ -331,16 +342,21 @@ public class AgentRepository implements IAgentRepository {
                 }
 
                 // 3. 解析extParam中的配置
-                AiClientAdvisorVO.ChatMemory chatMemory = null;
+                AiClientAdvisorVO.PromptChatMemory promptChatMemory = null;
+                AiClientAdvisorVO.MessageChatMemory messageChatMemory = null;
                 AiClientAdvisorVO.RagAnswer ragAnswer = null;
 
                 String extParam = aiClientAdvisor.getExtParam();
                 if (extParam != null && !extParam.trim().isEmpty()) {
                     try {
                         switch (aiClientAdvisor.getAdvisorType()) {
-                            case "ChatMemory":
+                            case "PromptChatMemory":
                                 // 解析chatMemory配置
-                                chatMemory = JSON.parseObject(extParam, AiClientAdvisorVO.ChatMemory.class);
+                                promptChatMemory = JSON.parseObject(extParam, AiClientAdvisorVO.PromptChatMemory.class);
+                                break;
+                            case "MessageChatMemory":
+                                // 解析ragAnswer配置
+                                messageChatMemory = JSON.parseObject(extParam, AiClientAdvisorVO.MessageChatMemory.class);
                                 break;
                             case "RagAnswer":
                                 // 解析ragAnswer配置
@@ -360,7 +376,8 @@ public class AgentRepository implements IAgentRepository {
                         .advisorName(aiClientAdvisor.getAdvisorName())
                         .advisorType(aiClientAdvisor.getAdvisorType())
                         .orderNum(aiClientAdvisor.getOrderNum())
-                        .chatMemory(chatMemory)
+                        .promptChatMemory(promptChatMemory)
+                        .messageChatMemory(messageChatMemory)
                         .ragAnswer(ragAnswer)
                         .build();
 
@@ -403,7 +420,9 @@ public class AgentRepository implements IAgentRepository {
             String modelId = null;
             List<String> promptIdList = new ArrayList<>();
             List<String> mcpIdList = new ArrayList<>();
+            List<String> mcpBeanNameList = new ArrayList<>();
             List<String> advisorIdList = new ArrayList<>();
+            List<String> advisorBeanNameList = new ArrayList<>();
 
             for (AiClientConfig aiClientConfig : aiClientConfigs) {
                 String targetId = aiClientConfig.getTargetId();
@@ -414,8 +433,10 @@ public class AgentRepository implements IAgentRepository {
                     promptIdList.add(targetId);
                 } else if (targetType.equals(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getCode())) {
                     mcpIdList.add(targetId);
+                    mcpBeanNameList.add(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getBeanNameTag() + targetId);
                 } else if (targetType.equals(AiAgentEnumVO.AI_CLIENT_ADVISOR.getCode())) {
                     advisorIdList.add(targetId);
+                    advisorBeanNameList.add(AiAgentEnumVO.AI_CLIENT_ADVISOR.getBeanNameTag() + targetId);
                 }
             }
 
@@ -427,7 +448,9 @@ public class AgentRepository implements IAgentRepository {
                     .modelId(modelId)
                     .promptIdList(promptIdList)
                     .mcpIdList(mcpIdList)
+                    .mcpBeanNameList(mcpBeanNameList)
                     .advisorIdList(advisorIdList)
+                    .advisorBeanNameList(advisorBeanNameList)
                     .build();
             result.add(aiClientVO);
         }
@@ -501,7 +524,13 @@ public class AgentRepository implements IAgentRepository {
                     .status(StatusVO.OPEN.getStatus())
                     .build());
 
-            List<String> toolMcpIds = aiClientConfigs.stream().map(AiClientConfig::getTargetId).toList();
+            List<String> toolMcpIds = new ArrayList<>();
+            List<String> toolMcpBeanNames = new ArrayList<>();
+            aiClientConfigs.forEach(aiClientConfig -> {
+                toolMcpIds.add(aiClientConfig.getTargetId());
+                toolMcpBeanNames.add(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getBeanNameTag() + aiClientConfig.getTargetId());
+            });
+
 
             // 转换为VO对象
             AiClientModelVO modelVO = AiClientModelVO.builder()
@@ -510,7 +539,9 @@ public class AgentRepository implements IAgentRepository {
                     .modelName(model.getModelName())
                     .modelType(model.getModelType())
                     .toolMcpIds(toolMcpIds)
+                    .toolMcpBeanNames(toolMcpBeanNames)
                     .build();
+            result.add(modelVO);
         }
         return result;
     }

@@ -26,9 +26,9 @@ public class AiClientApiNode extends AbstractArmorySupport {
 
     @Override
     protected String doApply(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws Exception {
-        log.info("AiClientApi构建 Api的构建:{}",JSON.toJSONString(armoryCommandEntity));
 
         List<AiClientApiVO> aiClientApiList = dynamicContext.getValue(getDataListName());
+        log.info("AiClientApi构建 Api的构建:{}",JSON.toJSONString(aiClientApiList));
 
         if (aiClientApiList == null || aiClientApiList.isEmpty()) {
             log.info("没有需要构建的Ai Api");

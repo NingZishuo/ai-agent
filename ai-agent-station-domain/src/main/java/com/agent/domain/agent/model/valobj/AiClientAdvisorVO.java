@@ -35,9 +35,14 @@ public class AiClientAdvisorVO {
     private Integer orderNum;
 
     /**
-     * 扩展；记忆
+     * 扩展；prompt记忆
      */
-    private ChatMemory chatMemory;
+    private PromptChatMemory promptChatMemory;
+
+    /**
+     * 扩展；message记忆
+     */
+    private MessageChatMemory messageChatMemory;
 
     /**
      * 扩展；rag 问答
@@ -48,7 +53,15 @@ public class AiClientAdvisorVO {
     @Builder
     @AllArgsConstructor
     @NoArgsConstructor
-    public static class ChatMemory {
+    public static class PromptChatMemory {
+        private int maxMessages;
+    }
+
+    @Data
+    @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class MessageChatMemory {
         private int maxMessages;
     }
 

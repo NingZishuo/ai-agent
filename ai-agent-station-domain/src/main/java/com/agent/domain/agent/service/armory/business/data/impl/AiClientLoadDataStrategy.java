@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.function.Supplier;
@@ -47,7 +48,7 @@ public class AiClientLoadDataStrategy implements ILoadDataStrategy {
             return agentRepository.AiClientToolMcpVOByClientIds(clientIdList);
         }, threadPoolExecutor);
 
-        CompletableFuture<List<AiClientSystemPromptVO>> aiClientSystemPromptListFuture = CompletableFuture.supplyAsync(() -> {
+        CompletableFuture<Map<String, AiClientSystemPromptVO>> aiClientSystemPromptMapFuture = CompletableFuture.supplyAsync(() -> {
             log.info("查询配置数据(ai_client_system_prompt) {}", clientIdList);
             return agentRepository.AiClientSystemPromptVOByClientIds(clientIdList);
         }, threadPoolExecutor);
@@ -67,7 +68,7 @@ public class AiClientLoadDataStrategy implements ILoadDataStrategy {
                 aiClientApiListFuture,
                 aiClientModelListFuture,
                 aiClientToolMcpListFuture,
-                aiClientSystemPromptListFuture,
+                aiClientSystemPromptMapFuture,
                 aiClientAdvisorListFuture,
                 aiClientListFuture
         ).thenRun(() -> {
@@ -78,7 +79,7 @@ public class AiClientLoadDataStrategy implements ILoadDataStrategy {
             // 3. 填充 MCP 工具 列表
             dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getDataName(), aiClientToolMcpListFuture.join());
             // 4. 填充 系统提示词 列表
-            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_SYSTEM_PROMPT.getDataName(), aiClientSystemPromptListFuture.join());
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_SYSTEM_PROMPT.getDataName(), aiClientSystemPromptMapFuture.join());
             // 5. 填充 Advisor 列表
             dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_ADVISOR.getDataName(), aiClientAdvisorListFuture.join());
             // 6. 填充 客户端 基础列表

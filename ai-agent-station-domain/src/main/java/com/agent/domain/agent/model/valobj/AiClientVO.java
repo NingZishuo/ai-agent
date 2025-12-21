@@ -45,10 +45,23 @@ public class AiClientVO {
      * MCP ID List
      */
     private List<String> mcpIdList;
-
+    /**
+     * MCP BeanName List
+     */
+    private List<String> mcpBeanNameList;
     /**
      * 顾问ID List
      */
     private List<String> advisorIdList;
+
+    /**
+     * 顾问BeanName List
+     */
+    private List<String> advisorBeanNameList;
+
+
+    public String getModelBeanName() {
+        return AiAgentEnumVO.AI_CLIENT_MODEL.getBeanNameTag() + modelId;
+    }
 
 }

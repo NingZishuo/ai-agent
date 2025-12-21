@@ -41,4 +41,14 @@ public class AiClientModelVO {
      */
     private List<String> toolMcpIds;
 
+    /**
+     * 工具 mcp beanNameList
+     */
+    private List<String> toolMcpBeanNames;
+
+    public String getApiBeanName(){
+        return AiAgentEnumVO.AI_CLIENT_API.getBeanNameTag()+apiId;
+    }
+
+
 }

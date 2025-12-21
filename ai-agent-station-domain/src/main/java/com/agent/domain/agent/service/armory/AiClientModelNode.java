@@ -3,15 +3,18 @@ package com.agent.domain.agent.service.armory;
 import cn.bugstack.wrench.design.framework.tree.StrategyHandler;
 import com.agent.domain.agent.model.entity.ArmoryCommandEntity;
 import com.agent.domain.agent.model.valobj.AiAgentEnumVO;
+import com.agent.domain.agent.model.valobj.AiClientModelTypeEnumVO;
 import com.agent.domain.agent.model.valobj.AiClientModelVO;
 import com.agent.domain.agent.service.armory.factory.DefaultArmoryStrategyFactory;
 import com.alibaba.fastjson.JSON;
 import io.modelcontextprotocol.client.McpSyncClient;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -25,6 +28,9 @@ import java.util.List;
 @Service
 public class AiClientModelNode extends AbstractArmorySupport{
 
+    @Autowired
+    private AiClientAdvisorNode aiClientAdvisorNode;
+
     @Override
     protected String doApply(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws Exception {
 
@@ -36,26 +42,25 @@ public class AiClientModelNode extends AbstractArmorySupport{
         }
 
         for (AiClientModelVO aiClientModelVO : aiClientModelList) {
-            List<String> toolMcpIds = aiClientModelVO.getToolMcpIds();
+            List<String> toolMcpBeanNames = aiClientModelVO.getToolMcpBeanNames();
             List<McpSyncClient> mcpClients = new ArrayList<>();
-            for (String toolMcpId : toolMcpIds) {
-                McpSyncClient mcpSyncClient = getBean(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getBeanNameTag() + toolMcpId, McpSyncClient.class);
+            for (String toolMcpBeanName : toolMcpBeanNames) {
+                McpSyncClient mcpSyncClient = getBean(toolMcpBeanName, McpSyncClient.class);
                 mcpClients.add(mcpSyncClient);
             }
 
-            switch (aiClientModelVO.getModelType()) {
-                case "openai":
-                    OpenAiChatModel openAiChatModel = OpenAiChatModel.builder()
-                            .openAiApi(getBean(AiAgentEnumVO.AI_CLIENT_API.getBeanNameTag() + aiClientModelVO.getApiId(), OpenAiApi.class))
-                            .defaultOptions(OpenAiChatOptions.builder()
-                                    .model(aiClientModelVO.getModelName())
-                                    .toolCallbacks(new SyncMcpToolCallbackProvider(mcpClients).getToolCallbacks())
-                                    .build())
-                            .build();
-                    registerBean(getBeanNameById(aiClientModelVO.getModelId()),OpenAiChatModel.class,openAiChatModel);
-                    break;
-                case "deepseek":
-                    break;
+            String modelType = aiClientModelVO.getModelType();
+            if (modelType.equals(AiClientModelTypeEnumVO.OPEN_AI.getCode())){
+                OpenAiChatModel openAiChatModel = OpenAiChatModel.builder()
+                        .openAiApi(getBean(aiClientModelVO.getApiBeanName(), OpenAiApi.class))
+                        .defaultOptions(OpenAiChatOptions.builder()
+                                .model(aiClientModelVO.getModelName())
+                                .toolCallbacks(new SyncMcpToolCallbackProvider(mcpClients).getToolCallbacks())
+                                .build())
+                        .build();
+                registerBean(getBeanNameById(aiClientModelVO.getModelId()), ChatModel.class,openAiChatModel);
+            }else if (modelType.equals(AiClientModelTypeEnumVO.DEEP_SEEK.getCode())){
+                //None
             }
         }
 
@@ -64,7 +69,7 @@ public class AiClientModelNode extends AbstractArmorySupport{
 
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext, String> get(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws Exception {
-        return null;
+        return aiClientAdvisorNode;
     }
 
     @Override
