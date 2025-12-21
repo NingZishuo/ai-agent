@@ -1,10 +1,12 @@
 package com.agent.domain.agent.model.valobj;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -57,7 +59,7 @@ public class AiClientToolMcpVO {
     @AllArgsConstructor
     @NoArgsConstructor
     public static class TransportConfigSse {
-        private String baseUri;
+        private String baseUrl;
         private String sseEndpoint;
     }
 
@@ -67,12 +69,13 @@ public class AiClientToolMcpVO {
     @NoArgsConstructor
     public static class TransportConfigStdio {
 
-        private Map<String, Stdio> stdio;
+        private Map<String, Stdio> stdioMap;
 
         @Data
         public static class Stdio {
             private String command;
             private List<String> args;
+            //有些MCP工具会有env参数
             private Map<String, String> env;
         }
     }

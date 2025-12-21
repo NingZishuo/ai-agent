@@ -19,6 +19,8 @@ import java.util.concurrent.TimeoutException;
 @Service
 public class RootNode extends AbstractArmorySupport{
 
+    @Autowired
+    private AiClientApiNode aiClientApiNode;
 
     private final Map<String, ILoadDataStrategy> loadDataStrategyMap;
 
@@ -31,20 +33,17 @@ public class RootNode extends AbstractArmorySupport{
     @Override
     protected void multiThread(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws ExecutionException, InterruptedException, TimeoutException {
         // 通过策略加载数据
-        String commandType = armoryCommandEntity.getCommandType();
-        ILoadDataStrategy loadDataStrategy = loadDataStrategyMap.get(commandType);
+        ILoadDataStrategy loadDataStrategy = loadDataStrategyMap.get(armoryCommandEntity.getLoadDataStrategy());
         loadDataStrategy.loadData(armoryCommandEntity, dynamicContext);
     }
 
     @Override
     protected String doApply(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws Exception {
-
-
         return router(armoryCommandEntity, dynamicContext);
     }
 
     @Override
     public StrategyHandler<ArmoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext, String> get(ArmoryCommandEntity armoryCommandEntity, DefaultArmoryStrategyFactory.DynamicContext dynamicContext) throws Exception {
-        return defaultStrategyHandler;
+        return aiClientApiNode;
     }
 }

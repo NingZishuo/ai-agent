@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.function.Supplier;
 
 /**
  *  以客户端串联，加载数据策略
@@ -60,6 +61,29 @@ public class AiClientLoadDataStrategy implements ILoadDataStrategy {
             log.info("查询配置数据(ai_client) {}", clientIdList);
             return agentRepository.AiClientVOByClientIds(clientIdList);
         }, threadPoolExecutor);
+
+
+        CompletableFuture.allOf(
+                aiClientApiListFuture,
+                aiClientModelListFuture,
+                aiClientToolMcpListFuture,
+                aiClientSystemPromptListFuture,
+                aiClientAdvisorListFuture,
+                aiClientListFuture
+        ).thenRun(() -> {
+            // 1. 填充 API 列表
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_API.getDataName(), aiClientApiListFuture.join());
+            // 2. 填充 模型 列表
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_MODEL.getDataName(), aiClientModelListFuture.join());
+            // 3. 填充 MCP 工具 列表
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_TOOL_MCP.getDataName(), aiClientToolMcpListFuture.join());
+            // 4. 填充 系统提示词 列表
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_SYSTEM_PROMPT.getDataName(), aiClientSystemPromptListFuture.join());
+            // 5. 填充 Advisor 列表
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT_ADVISOR.getDataName(), aiClientAdvisorListFuture.join());
+            // 6. 填充 客户端 基础列表
+            dynamicContext.setValue(AiAgentEnumVO.AI_CLIENT.getDataName(), aiClientListFuture.join());
+        }).join();
 
     }
 
